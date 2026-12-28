@@ -39,6 +39,8 @@ Lee lo que toque de /docs: PRD.md, DESIGN_SYSTEM.md, ARCHITECTURE.md, DATABASE.m
 - Linter: `npm run lint`
 - Tipos: `npm run typecheck`
 - Compilar: `npm run build`
+- Base de datos (crear o aplicar migraciones): `npm run db:migrate`
+- Cliente de Prisma: `npm run db:generate`
 
 Antes de dar una tarea por hecha tienen que pasar `npm run lint`, `npm run typecheck`, `npm test` y `npm run build`; y `npm run test:e2e` si el cambio toca el panel.
 

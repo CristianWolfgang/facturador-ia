@@ -40,7 +40,9 @@ src/
 ├── services/       llamadas a servicios externos: openwa.ts, nvidia.ts, pdf.ts
 └── types/          tipos compartidos
 prisma/
-└── schema.prisma   tablas y migraciones
+├── schema.prisma   tablas
+└── migrations/     migraciones, con los datos base de la primera
+prisma7.config.ts   configuración de Prisma: lee DATABASE_URL de .env (lo usa el CLI de Prisma 7)
 scripts/
 └── arrancar        arranca Kiri, el servidor y abre el navegador
 data/               (no va en git) datos y archivos del restaurante

@@ -1,0 +1,187 @@
+// Esquema de la base de datos. Cada tabla y columna sigue docs/DATABASE.md.
+// Nombres en inglés en la base (snake_case) y en camelCase en el código de Prisma.
+// Los valores fijos (estados, tipos, modos) son texto y se validan en lib/.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Ajustes del restaurante. Una sola fila (id = 1).
+model Settings {
+  id                          Int       @id
+  restaurantName              String?   @map("restaurant_name")
+  address                     String?
+  schedule                    String?
+  deliveryEnabled             Boolean   @default(false) @map("delivery_enabled")
+  minDeliveryCostCents        Int       @default(0) @map("min_delivery_cost_cents")
+  deliveryCostMode            String    @default("ask_operator") @map("delivery_cost_mode")
+  aiTone                      String    @default("formal") @map("ai_tone")
+  exchangeRateBsPerUsdCents   Int?      @map("exchange_rate_bs_per_usd_cents")
+  exchangeRateUpdatedAt       DateTime? @map("exchange_rate_updated_at")
+  paymentBank                 String?   @map("payment_bank")
+  paymentPhone                String?   @map("payment_phone")
+  paymentIdNumber             String?   @map("payment_id_number")
+  paymentHolder               String?   @map("payment_holder")
+  welcomeMenuType             String?   @map("welcome_menu_type")
+  welcomeMenuFilePath         String?   @map("welcome_menu_file_path")
+  welcomeMenuText             String?   @map("welcome_menu_text")
+  createdAt                   DateTime  @default(now()) @map("created_at")
+  updatedAt                   DateTime  @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+// Menú de productos que usa la IA para armar y calcular pedidos.
+model Dish {
+  id          Int        @id @default(autoincrement())
+  category    String
+  name        String
+  description String?
+  priceCents  Int        @map("price_cents")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  orderItems  OrderItem[]
+
+  @@map("dishes")
+}
+
+// Preguntas frecuentes. Las base (is_base) no se pueden borrar.
+model Faq {
+  id        Int      @id @default(autoincrement())
+  key       String?  @unique
+  isBase    Boolean  @default(false) @map("is_base")
+  question  String
+  answer    String?
+  mode      String   @default("fixed_text")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("faqs")
+}
+
+// Textos que la app envía tal cual. Una fila por mensaje.
+model ConfigurableMessage {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("configurable_messages")
+}
+
+// Conversación activa de un cliente. Hay como máximo una por teléfono.
+model Session {
+  id                 Int       @id @default(autoincrement())
+  phone              String    @unique
+  whatsappName       String?   @map("whatsapp_name")
+  photoPath          String?   @map("photo_path")
+  needsAction        Boolean   @default(false) @map("needs_action")
+  aiRecommendation   String?   @map("ai_recommendation")
+  openOrderId        Int?      @unique @map("open_order_id")
+  startedAt          DateTime  @default(now()) @map("started_at")
+  lastCustomerReplyAt DateTime @default(now()) @map("last_customer_reply_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  // El pedido abierto de la sesión (solo puede haber uno).
+  openOrder   Order?   @relation("SessionOpenOrder", fields: [openOrderId], references: [id], onDelete: SetNull)
+  // Todos los pedidos creados desde esta sesión; si la sesión se borra, quedan sin ella.
+  orders      Order[]  @relation("SessionOrders")
+  messages    Message[]
+  aiQueueJobs AiQueueJob[]
+
+  @@map("sessions")
+}
+
+// Mensajes de la conversación: cliente, app/IA y órdenes del operador.
+model Message {
+  id        Int      @id @default(autoincrement())
+  sessionId Int      @map("session_id")
+  sender    String
+  type      String
+  text      String?
+  filePath  String?  @map("file_path")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("messages")
+}
+
+// Pedidos de los clientes, desde que la IA los arma hasta que se entregan o cancelan.
+model Order {
+  id                        Int       @id @default(autoincrement())
+  sessionId                 Int?      @map("session_id")
+  customerPhone             String    @map("customer_phone")
+  customerName              String?   @map("customer_name")
+  deliveryType              String    @map("delivery_type")
+  deliveryAddress           String?   @map("delivery_address")
+  notes                     String?
+  deliveryCostCents         Int       @default(0) @map("delivery_cost_cents")
+  exchangeRateBsPerUsdCents Int       @map("exchange_rate_bs_per_usd_cents")
+  totalUsdCents             Int       @map("total_usd_cents")
+  totalBsCents              Int       @map("total_bs_cents")
+  paymentType               String    @default("mobile_payment") @map("payment_type")
+  paymentReference          String?   @map("payment_reference")
+  status                    String
+  finalizedAt               DateTime? @map("finalized_at")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  // Si la sesión se borra, el pedido del historial no se toca: queda sin sesión.
+  session    Session?      @relation("SessionOrders", fields: [sessionId], references: [id], onDelete: SetNull)
+  openIn     Session?      @relation("SessionOpenOrder")
+  items      OrderItem[]
+  aiQueueJobs AiQueueJob[]
+
+  @@index([status])
+  @@index([finalizedAt])
+  @@index([sessionId])
+  @@map("orders")
+}
+
+// Productos de cada pedido, con copia del nombre y del precio al momento.
+model OrderItem {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @map("order_id")
+  dishId         Int?     @map("dish_id")
+  name           String
+  unitPriceCents Int      @map("unit_price_cents")
+  quantity       Int
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish? @relation(fields: [dishId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+// Cola de la IA: una sola orden a la vez en toda la app, por orden de llegada.
+model AiQueueJob {
+  id        Int      @id @default(autoincrement())
+  type      String
+  sessionId Int?     @map("session_id")
+  orderId   Int?     @map("order_id")
+  content   String
+  status    String   @default("pending")
+  attempts  Int      @default(0)
+  errorText String?  @map("error_text")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  order   Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([status, id])
+  @@map("ai_queue")
+}
