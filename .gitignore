@@ -1,0 +1,35 @@
+# Dependencias
+node_modules/
+
+# Compilación de Next.js
+.next/
+out/
+
+# Secretos y configuración local (las claves van en .env, nunca en git)
+.env
+.env.*
+!.env.example
+
+# Datos locales de la app: base de datos, archivos de clientes, medios y registros
+data/
+
+# Resultados de pruebas y pruebas del panel
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# Registros
+*.log
+npm-debug.log*
+
+# Configuración local de herramientas
+.freebuff/
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
